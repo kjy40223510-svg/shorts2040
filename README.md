@@ -25,7 +25,7 @@ shorts2040/
 ## 빠른 시작
 
 ```powershell
-cd C:\Users\ddb72\Downloads\shorts2040
+cd %USERPROFILE%\Downloads\shorts2040
 pip install -r requirements.txt
 copy .env.example .env          # 키 입력 (없어도 dry-run 가능)
 python main.py --dry-run        # 업로드 없이 영상만 생성
@@ -104,7 +104,7 @@ python main.py --dry-run        # 업로드 없이 영상만 생성
 관리자 권한 없이 현재 사용자로 매일 07:00에 실행하는 명령이다. PC가 켜져 있고 로그인돼 있어야 한다.
 
 ```powershell
-schtasks /create /tn "Shorts2040Daily" /tr "\"C:\Users\ddb72\Downloads\shorts2040\run_daily.bat\"" /sc daily /st 07:00 /f
+schtasks /create /tn "Shorts2040Daily" /tr "\"%USERPROFILE%\Downloads\shorts2040\run_daily.bat\"" /sc daily /st 07:00 /f
 schtasks /run /tn "Shorts2040Daily"      # 즉시 한 번 테스트
 schtasks /query /tn "Shorts2040Daily"    # 상태 확인
 schtasks /delete /tn "Shorts2040Daily" /f  # 해제
