@@ -1,0 +1,10 @@
+# NOTE: ASCII-only comments (pip reads this with the system codepage on Windows)
+anthropic>=2.14            # script generation (Claude API)
+edge-tts>=7.0              # free Korean TTS
+requests>=2.31             # RSS, Pexels, ElevenLabs
+pillow>=10.0               # banner / subtitle rendering
+numpy>=1.24                # gradient background
+imageio-ffmpeg>=0.5        # bundled ffmpeg when no system ffmpeg
+python-dotenv>=1.0         # .env loading
+google-api-python-client>=2.100   # YouTube upload
+google-auth-oauthlib>=1.2         # YouTube OAuth

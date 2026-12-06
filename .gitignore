@@ -1,0 +1,8 @@
+.env
+client_secret.json
+token.json
+output/
+logs/
+__pycache__/
+assets/bgm/*
+!assets/bgm/.gitkeep

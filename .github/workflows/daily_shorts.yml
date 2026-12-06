@@ -1,0 +1,87 @@
+name: daily-shorts
+
+on:
+  # 자동 실행은 꺼둠: YouTube API 감사 전에는 API 업로드가 비공개로 잠긴다. 감사 승인 후 아래 주석을 푼다.
+  # schedule:
+  #   - cron: "0 22 * * *"   # 22:00 UTC = 07:00 KST
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Skip upload"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write   # history.json commit back
+
+concurrency:
+  group: daily-shorts
+  cancel-in-progress: false
+
+jobs:
+  make-and-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: System packages (ffmpeg, Korean fonts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-cjk-extra fonts-nanum
+
+      - name: Python packages
+        run: pip install -r requirements.txt
+
+      - name: Restore YouTube credentials
+        if: ${{ github.event_name == 'schedule' || !inputs.dry_run }}
+        env:
+          YT_CLIENT_SECRET_B64: ${{ secrets.YT_CLIENT_SECRET_B64 }}
+          YT_TOKEN_B64: ${{ secrets.YT_TOKEN_B64 }}
+        run: |
+          echo "$YT_CLIENT_SECRET_B64" | base64 -d > client_secret.json
+          echo "$YT_TOKEN_B64" | base64 -d > token.json
+
+      - name: Run pipeline
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY || 'private' }}
+          NARRATION_MIN: ${{ vars.NARRATION_MIN || '200' }}
+          NARRATION_MAX: ${{ vars.NARRATION_MAX || '235' }}
+          CHANNEL_TAG: ${{ vars.CHANNEL_TAG || '' }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            python main.py --dry-run
+          else
+            python main.py
+          fi
+
+      - name: Save video as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shorts-${{ github.run_id }}
+          path: |
+            output/*/short.mp4
+            output/*/script.json
+            logs/
+          retention-days: 14
+
+      - name: Commit history.json
+        if: success()
+        run: |
+          if [ -n "$(git status --porcelain history.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add history.json
+            git commit -m "history: $(date -u +%F)"
+            git push
+          fi
