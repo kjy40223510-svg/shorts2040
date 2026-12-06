@@ -37,3 +37,19 @@ ve._draw_rich(dr, ["모르면 손해 보는 **돈 꿀팁**"], 104, y0 + 125, ve.
 ve._draw_rich(dr, ["연말정산 · 세금 · 월급 · 청약, **20초** 만에 정리"], 56, y0 + 255, (230, 230, 230), ve.YELLOW, 0, None, 1.0, canvas_w=BW)
 out.convert("RGB").save("assets/branding/banner.png", optimize=True)
 print("saved")
+
+
+# ---- 프로필 사진 (800x800, 원형으로 잘려 보임: 98px에서도 읽히게 글자 2줄만)
+P = 800
+pf = Image.new("RGB", (P, P), (200, 24, 22))
+pr = Image.new("L", (P, P), 0)
+d2 = ImageDraw.Draw(pr)
+for k in range(16):
+    a0, a1 = 2 * math.pi * k / 16, 2 * math.pi * (k + 0.5) / 16
+    d2.polygon([(P / 2, P / 2), (P / 2 + 900 * math.cos(a0), P / 2 + 900 * math.sin(a0)),
+                (P / 2 + 900 * math.cos(a1), P / 2 + 900 * math.sin(a1))], fill=45)
+pf.paste((255, 200, 120), (0, 0), pr)
+dp = ImageDraw.Draw(pf)
+ve._draw_rich(dp, ["30초", "**돈꿀팁**"], 230, P / 2 + 10, ve.WHITE, ve.YELLOW, 10, ve.BLACK, 1.08, canvas_w=P)
+pf.save("assets/branding/profile.png", optimize=True)
+print("profile saved")
