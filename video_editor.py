@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 import config
 import sound_design
+import styles
 
 W, H, FPS = config.WIDTH, config.HEIGHT, config.FPS
 PANEL_H = 600
@@ -88,7 +89,7 @@ def _draw_rich(draw, lines, size, cy, base, hi, stroke, stroke_fill, spacing=1.2
 
 
 # ================================================================ 정적 레이어
-def render_panel(banner: str) -> Image.Image:
+def render_panel(banner: str, hi=YELLOW) -> Image.Image:
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, PANEL_H], fill=(10, 10, 12, 255))
@@ -101,16 +102,18 @@ def render_panel(banner: str) -> Image.Image:
         top += 50
     lines = _lines(banner)
     size = _fit(lines, 124, W - 110)
-    _draw_rich(d, lines, size, (top + PANEL_H - 30) / 2 + 10, WHITE, YELLOW, max(4, size // 22), BLACK, 1.22)
+    _draw_rich(d, lines, size, (top + PANEL_H - 30) / 2 + 10, WHITE, hi, max(4, size // 22), BLACK, 1.22)
     return img
 
 
-def render_card(text: str) -> Image.Image:
-    """흰 카드 + 큰 글씨(**강조**는 빨강). 그림자 포함 RGBA."""
+def render_card(text: str, style: str = "burst") -> Image.Image:
+    """흰 카드 + 큰 글씨(**강조**는 빨강). 그림자 포함 RGBA. 다른 스타일은 styles.card."""
     lines = _lines(text)
     size = _fit(lines, 150, 760, 60)
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     tw = max(probe.textlength(_plain(l), font=_font(size)) for l in lines)
+    if style != "burst":
+        return styles.card(style, lines, size, tw, _draw_rich, _font)
     cw, ch = int(tw + 140), int(size * 1.18 * len(lines) + 110)
     pad = 40
     img = Image.new("RGBA", (cw + 2 * pad, ch + 2 * pad), (0, 0, 0, 0))
@@ -127,21 +130,22 @@ def render_card(text: str) -> Image.Image:
 _NUMERIC = re.compile(r"\d[\d,.]*\s*(?:%|(?:천만|백만|만|억|천)\s*원|천만|백만|만|억|천|원|배|개|년|월|일|시간|분|초)?")
 
 
-def render_caption(text: str) -> Image.Image:
+def render_caption(text: str, style: str = "burst") -> Image.Image:
     """자막: 흰 글씨 + 굵은 검정 외곽선. **표시** 구간(지금 읽는 단어)은 노랑.
     표시가 없으면 숫자 구간을 노랑으로."""
     if "**" in text:
         marked, text = text, text.replace("**", "")
     else:
         marked = _NUMERIC.sub(lambda m: f"**{m.group(0)}**", text)
-    size = _fit([text], 116, 900, 60)
-    stroke = max(8, size // 9)
+    base, hi, use_stroke, stroke_col = styles.THEME[style]["cap"]
+    size = _fit([text], 116 if style != "chat" else 96, 900 if style != "chat" else 760, 56)
+    stroke = max(8, size // 9) if use_stroke else 0
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     tw = probe.textlength(text, font=_font(size))
     img = Image.new("RGBA", (int(tw + 2 * stroke + 20), int(size * 1.45)), (0, 0, 0, 0))
-    _draw_rich(ImageDraw.Draw(img), [marked], size, img.height / 2 + 4, WHITE, YELLOW, stroke, BLACK,
+    _draw_rich(ImageDraw.Draw(img), [marked], size, img.height / 2 + 4, base, hi, stroke, stroke_col,
                canvas_w=img.width)
-    return img
+    return styles.caption_bubble(img) if style == "chat" else img
 
 
 def render_cta(text: str = "댓글로 알려주세요 ▼") -> Image.Image:
@@ -402,7 +406,7 @@ def render_sunburst(dest: Path, size: int = 1500, rays: int = 22) -> Path:
     return dest
 
 
-def build_background(backgrounds: list[dict], durations: list[float], work: Path) -> Path:
+def build_background(backgrounds: list[dict], durations: list[float], work: Path, style: str = "burst") -> Path:
     """클립별 배경(1080x1308)을 이어붙인 bg.mp4.
     이미지: 천천히 이동 + 카드 뒤 회전 빛줄기 / 영상: 크롭 + 살짝 어둡게."""
     segs = []
@@ -414,6 +418,11 @@ def build_background(backgrounds: list[dict], durations: list[float], work: Path
             args = ["-stream_loop", "-1", "-i", str(bg["path"]), "-t", f"{dur:.3f}", "-vf",
                     f"scale={W}:{MEDIA_H}:force_original_aspect_ratio=increase,crop={W}:{MEDIA_H},"
                     f"eq=brightness=-0.08:saturation=1.1,setsar=1,fps={FPS},format=yuv420p"]
+        elif style != "burst":  # 스타일 배경: 빛줄기 없이 천천히 이동
+            src = styles.background_image(style, work / f"style_bg_{i}.png", seed=i) or bg["path"]
+            args = ["-loop", "1", "-framerate", str(FPS), "-i", str(src), "-t", f"{dur:.3f}", "-vf",
+                    f"scale=1240:-2,crop={W}:{MEDIA_H}:x='80+40*sin(t*0.7)':y='min(ih-{MEDIA_H},40+t*30)',"
+                    f"setsar=1,fps={FPS},format=yuv420p"]
         else:
             direction = 1 if i % 2 == 0 else -1
             args = ["-loop", "1", "-framerate", str(FPS), "-i", str(bg["path"]),
@@ -451,14 +460,24 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
     # 첫 프레임에 돈 숫자가 보여야 스와이프를 막는다: 훅 카드는 0초부터 띄운다
     card_t[0] = starts[0]
 
+    # --- 스타일 (영상마다 돌려 쓴다)
+    style = styles.pick_style(script)
+    theme = styles.THEME[style]
+    # 채널 캐릭터 '동전이': chat은 카드 말풍선 아래, 나머지는 왼쪽 아래
+    m_size, m_x, m_y = (300, 180, 1230) if style == "chat" else (380, 230, 1640)
+    cta_cx = W / 2 if style == "chat" else 660
+    cap_right = style == "chat"
+    words_abs = sorted((starts[i] + s, starts[i] + e) for i, v in enumerate(voices) for s, e, _ in v["words"])
+
     # --- 정적 레이어
-    panel = render_panel(script["banner"])
-    cards = [render_card(c["card"]) for c in script["clips"]]
-    captions = [[render_caption(mk) for _, _, _, mk, _ in ph] for ph in clip_phr]
+    panel = render_panel(script["banner"], theme["panel_hi"])
+    cards = [render_card(c["card"], style) for c in script["clips"]]
+    captions = [[render_caption(mk, style) for _, _, _, mk, _ in ph] for ph in clip_phr]
     cta = render_cta()
     icons = [clip_icons(c) for c in script["clips"]]
     heroes = [render_icon(ic[0], 380) for ic in icons]
-    floaters = [[(render_icon(ic[k % len(ic)], sz), x, y, ph) for k, (x, y, sz, ph) in enumerate(_FLOAT_SLOTS)]
+    slots = [sl for sl in _FLOAT_SLOTS if not (sl[0] < 320 and sl[1] > 1350)][:theme["floaters"]]
+    floaters = [[(render_icon(ic[k % len(ic)], sz), x, y, ph) for k, (x, y, sz, ph) in enumerate(slots)]
                 for ic in icons]
     last_q = clip_phr[-1][-1][4] if clip_phr[-1] else starts[-1]
 
@@ -479,7 +498,7 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
                            seed=sum(map(ord, script["title"])), use_bgm=use_bgm)
 
     # --- 배경
-    bg = build_background(backgrounds, durations, work)
+    bg = build_background(backgrounds, durations, work, style)
 
     # --- 오버레이 프레임을 파이프로
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -525,9 +544,10 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
                     dx, dy = [(0, 0), (-14, 6), (12, -8), (-8, -4)][shake] if shake >= 0 else (0, 0)
                     _paste_center(fr, _scaled(cards[i], max(0.05, s)), W / 2 + dx, CARD_CY + dy)
                 if j >= 0:
-                    _paste_center(fr, _scaled(captions[i][j], 0.82 + 0.045 * pop), W / 2, CAPTION_CY)
+                    cap = _scaled(captions[i][j], 0.82 + 0.045 * pop)
+                    _paste_center(fr, cap, W - 50 - cap.width / 2 if cap_right else W / 2, CAPTION_CY)
                 if cta_on:
-                    _paste_center(fr, _scaled(cta, 1 + 0.02 * pulse), W / 2, CTA_CY)
+                    _paste_center(fr, _scaled(cta, 1 + 0.02 * pulse), cta_cx, CTA_CY)
                 last_key, top = key, fr
             frame = panel.copy()
             for spr, x, y, ph in floaters[i]:
@@ -536,6 +556,9 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
             if hero_step >= 0:
                 hs = _ease_out_back(hero_step / 10) * (1 + 0.04 * math.sin(hero_t * 5))
                 _paste_center(frame, _scaled(heroes[i], max(0.05, hs)), W / 2, CARD_CY - 10 * math.sin(hero_t * 4))
+            # 동전이: 말할 때 입을 움직이고 가끔 눈을 깜빡인다 (카드·자막 아래 레이어)
+            _paste_center(frame, styles.mascot(m_size, styles.mouth_open_at(tt, words_abs, FPS), styles.blink_at(tt)),
+                          m_x, m_y + 8 * math.sin(tt * 3.2))
             frame.alpha_composite(top)
             proc.stdin.write(frame.tobytes())
         proc.stdin.close()
