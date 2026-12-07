@@ -97,7 +97,7 @@ def _call_claude(item: dict) -> dict:
             model=config.ANTHROPIC_MODEL,
             max_tokens=16000,
             system=SYSTEM,
-            messages=[{"role": "user", "content": _user_prompt(item)}],
+            messages=[{"role": "user", "content": _user_prompt(item, feedback)}],
             output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",  # 안전 분류기 거절 시 서버가 다른 모델로 재시도
@@ -152,21 +152,63 @@ def validate(script: dict, item: dict) -> list[str]:
     return problems
 
 
+def _finalize(script: dict, item: dict, result: dict, attempts: list) -> dict:
+    """제목 A/B 선택 + 심사 로그."""
+    import judge
+
+    ab = judge.choose(script, item)
+    if ab["chosen_title"] != script["title"]:
+        script = dict(script, title=ab["chosen_title"])
+    judge.log({"topic": item.get("id") or item.get("topic"), "final_score": result, "attempts": attempts, "ab": ab})
+    print(f"[judge] {result['total']}/100 (훅 {result['hook']} 호흡 {result['pacing']} 유도 {result['retention']} "
+          f"정확 {result['accuracy']}) 예상 {result['est_seconds']}s / 제목: {ab['title_reason']}")
+    return script
+
+
 def write_script(item: dict, use_llm: bool) -> dict:
+    import judge
+
+    min_score = config.JUDGE_MIN_SCORE
     if use_llm:
-        last = []
-        for attempt in range(2):
-            script = _call_claude(item)
+        last, fb, attempts, best = [], "", [], None
+        for attempt in range(3):
+            script = _call_claude(item, fb)
             if script.get("insufficient_facts"):
                 raise ScriptError("팩트가 부족하다고 판단 - 다른 소재로 넘어갑니다.")
             last = validate(script, item)
-            if not last:
-                return script
-            print(f"[script] 검증 실패({attempt + 1}/2): {'; '.join(last)}")
+            if last:
+                print(f"[script] 검증 실패({attempt + 1}/3): {'; '.join(last)}")
+                fb = "검증 실패: " + "; ".join(last)
+                continue
+            result = judge.score(script, item)
+            attempts.append({"attempt": attempt + 1, "score": result})
+            if best is None or result["total"] > best[1]["total"]:
+                best = (script, result)
+            if result["total"] >= min_score:
+                return _finalize(script, item, result, attempts)
+            fb = judge.feedback(result)
+            print(f"[judge] {result['total']}점 < {min_score} → 재작성 ({attempt + 1}/3)")
+        if best:
+            print(f"[judge] 3회 안에 {min_score}점 미달 - 최고점 {best[1]['total']} 대본 사용")
+            return _finalize(best[0], item, best[1], attempts)
         raise ScriptError("대본 검증 실패: " + "; ".join(last))
     if not item.get("script"):
         raise ScriptError("ANTHROPIC_API_KEY가 없고 이 소재에 사람이 쓴 script도 없습니다.")
     script = item["script"]
     if problems := validate(script, item):
         raise ScriptError("topics.json script 검증 실패: " + "; ".join(problems))
-    return script
+    result = judge.score(script, item)
+    attempts = [{"attempt": 1, "score": result}]
+    if result["total"] < min_score:
+        fixed = judge.auto_fix(script)
+        if not validate(fixed, item):
+            r2 = judge.score(fixed, item)
+            attempts.append({"attempt": 2, "auto_fix": True, "score": r2})
+            if r2["total"] > result["total"]:
+                script, result = fixed, r2
+        if result["total"] < min_score:
+            msg = f"[judge] 사람이 쓴 대본 {result['total']}점 < {min_score}: " + judge.feedback(result)
+            if config.JUDGE_STRICT:
+                raise ScriptError(msg)
+            print(msg)
+    return _finalize(script, item, result, attempts)

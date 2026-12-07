@@ -4,6 +4,7 @@
   python main.py                           # 위 + YouTube 업로드 (YT_PRIVACY, 기본 private)
   python main.py --dry-run --topic-id rent-tax-credit   # topics.json 특정 주제
   python main.py --theme "부동산·청약 분석"             # 테마 지정 (기본: 날짜별 5개 순환)
+  python main.py --dry-run --script-only --topic-id X   # 대본·제목·설명 + 심사 + 포맷 검사만 (음성·렌더 생략)
 
 API 키가 없으면 topics.json의 사람이 쓴 대본으로 동작한다 (--offline 으로 강제 가능).
 """
@@ -85,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--topic-id", help="topics.json 의 특정 id")
     ap.add_argument("--offline", action="store_true", help="API 키가 있어도 사람이 쓴 대본만 사용")
     ap.add_argument("--no-bgm", action="store_true")
+    ap.add_argument("--script-only", action="store_true",
+                    help="대본·제목·설명 생성 + 심사 + 포맷 검사만 하고 음성/렌더/업로드 생략 (output/_dryrun)")
     ap.add_argument("--privacy", choices=["private", "unlisted", "public"], help="기본: .env YT_PRIVACY")
     args = ap.parse_args(argv)
 
@@ -127,6 +130,8 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError("쓸 만한 소재를 찾지 못했습니다: " + " | ".join(skipped))
         log.info(f"제목: {script['title']} / 배너: {script['banner']} / "
                  f"나레이션 {len(scriptwriter.narration_text(script))}자")
+        if args.script_only:
+            return _script_only_report(script, item)
 
         # 3) 음성 + 배경
         voices = step("3a. 음성 생성")(asset_generator.make_voice)([c["narration"] for c in script["clips"]], work)
@@ -166,6 +171,50 @@ def main(argv: list[str] | None = None) -> int:
         with open(log_path, "a", encoding="utf-8") as fh:
             fh.write(traceback.format_exc())
         return 1
+
+
+def format_problems(script: dict) -> list[str]:
+    """업로드 전에 잡을 수 있는 포맷 오류 (YouTube 한도, 화면 레이아웃)."""
+    p = []
+    title = script["title"] + " #shorts"
+    if len(title) > 100:
+        p.append(f"제목 {len(title)}자 > 100 (YouTube 한도)")
+    if len(script.get("description", "")) > 5000:
+        p.append("설명 5000자 초과")
+    if not 3 <= len(script.get("hashtags", [])) <= 15:
+        p.append(f"해시태그 {len(script.get('hashtags', []))}개 (3~15개 권장)")
+    for i, c in enumerate(script["clips"], 1):
+        for line in c["card"].replace("**", "").splitlines():
+            if len(line) > 16:
+                p.append(f"{i}컷 카드 줄 '{line}' {len(line)}자 (카드 글씨가 많이 작아짐)")
+        if not c.get("icons"):
+            p.append(f"{i}컷 icons 비어 있음")
+    for line in script["banner"].replace("**", "").splitlines():
+        if len(line) > 13:
+            p.append(f"배너 줄 '{line}' {len(line)}자")
+    return p
+
+
+def _script_only_report(script: dict, item: dict) -> int:
+    import judge
+    import scriptwriter
+
+    result = judge.score(script, item)
+    fmt = format_problems(script)
+    slug = re.sub(r"[^\w가-힣]+", "_", script["title"]).strip("_")[:30]
+    out = config.OUTPUT_DIR / "_dryrun" / f"{dt.date.today().isoformat()}_{slug}"
+    out.mkdir(parents=True, exist_ok=True)
+    report = {"topic": item.get("id") or item["topic"], "title": script["title"] + " #shorts",
+              "narration": [c["narration"] for c in script["clips"]],
+              "chars": len(scriptwriter.narration_text(script)), "est_seconds": result["est_seconds"],
+              "target_seconds": config.TARGET_SECONDS, "judge": result, "format_problems": fmt,
+              "description": script["description"], "hashtags": script.get("hashtags", []),
+              "pinned_comment": script.get("pinned_comment", "")}
+    (out / "dryrun.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    log.info(f"[script-only] {result['total']}/100, 예상 {result['est_seconds']}s, 포맷 문제 {len(fmt)}개 → {out}")
+    for x in fmt:
+        log.warning(f"포맷: {x}")
+    return 0 if not fmt else 3
 
 
 if __name__ == "__main__":

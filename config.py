@@ -38,6 +38,9 @@ CLIP_PAD = 0.18  # 클립 사이 숨 고르기(초)
 # 공백 포함 전체 나레이션 글자 수. 남성 InJoon +25% 실측: 숫자가 많으면 20초 ≈ 140~160자
 NARRATION_MIN = int(env("NARRATION_MIN", "200"))
 NARRATION_MAX = int(env("NARRATION_MAX", "235"))
+# 심사관: 이 점수 미만이면 재작성(API) 또는 자동 보정(오프라인). STRICT면 미달 시 중단
+JUDGE_MIN_SCORE = int(env("JUDGE_MIN_SCORE", "85"))
+JUDGE_STRICT = env("JUDGE_STRICT", "false").lower() == "true"
 
 # ---- 외부 서비스 ----
 ANTHROPIC_MODEL = env("ANTHROPIC_MODEL", "claude-opus-5-5")
