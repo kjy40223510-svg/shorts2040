@@ -80,5 +80,65 @@
     "url": "https://youtube.com/shorts/CMRkC3-tMsM",
     "status": "uploaded",
     "publish_at": "now"
+  },
+  {
+    "key": "e19af25870ae",
+    "topic": "rent-limit-1400",
+    "title": "월세 공제 최대 238만 원! 한도 1,400만 원으로 늘어남 #shorts",
+    "date": "2026-12-06",
+    "dir": "output\\2026-12-06_월세_공제_최대_238만_원으로_늘어난다_국회_통과",
+    "url": "https://youtube.com/shorts/LlYsuNqYJwk",
+    "status": "scheduled",
+    "publish_at": "2026-12-08 12:00"
+  },
+  {
+    "key": "df309e61a588",
+    "topic": "yearend-2026-changes",
+    "title": "직장인 연말정산 이번에 달라진 4가지 (모르면 손해) #shorts",
+    "date": "2026-12-06",
+    "dir": "output\\2026-12-06_직장인_연말정산_이번에_달라진_4가지_모르면_손해",
+    "url": "https://youtube.com/shorts/SMkPlMyqW2s",
+    "status": "scheduled",
+    "publish_at": "2026-12-08 19:00"
+  },
+  {
+    "key": "654ca5c9d684",
+    "topic": "pension-irp-credit",
+    "title": "12월 31일 전에 이거 채우면 최대 148만 5천 원 환급 #shorts",
+    "date": "2026-12-06",
+    "dir": "output\\2026-12-06_12월_31일_전에_이거_채우면_최대_148만_5천_원",
+    "url": "https://youtube.com/shorts/issumtMLqNs",
+    "status": "scheduled",
+    "publish_at": "2026-12-09 12:00"
+  },
+  {
+    "key": "2432962d5577",
+    "topic": "paycheck-2027",
+    "title": "월급 300인데 새해부터 더 떼간다? (2027 국민연금) #shorts",
+    "date": "2026-12-06",
+    "dir": "output\\2026-12-06_월급_300인데_새해부터_더_떼간다_2027_국민연금",
+    "url": "https://youtube.com/shorts/kaZJvndMeC4",
+    "status": "scheduled",
+    "publish_at": "2026-12-09 19:00"
+  },
+  {
+    "key": "34b7f562bb6d",
+    "topic": "card-deduction",
+    "title": "12월엔 체크카드? 카드공제 25% 법칙 모르면 손해 #shorts",
+    "date": "2026-12-06",
+    "dir": "output\\2026-12-06_12월엔_체크카드_카드공제_25_법칙_모르면_손해",
+    "url": "https://youtube.com/shorts/2Caqkzpcqi4",
+    "status": "scheduled",
+    "publish_at": "2026-12-10 12:00"
+  },
+  {
+    "key": "e57d522485e1",
+    "topic": "cheongyak-deduction",
+    "title": "청약통장 있으면 이거 안 하면 손해 (최대 120만 원 공제) #shorts",
+    "date": "2026-12-06",
+    "dir": "output\\2026-12-06_청약통장_있으면_이거_안_하면_손해_최대_120만_원_",
+    "url": "https://youtube.com/shorts/4i513_-rf4k",
+    "status": "scheduled",
+    "publish_at": "2026-12-10 19:00"
   }
 ]
