@@ -150,5 +150,16 @@
     "url": "https://youtube.com/shorts/pLXp-U51RO4",
     "status": "uploaded",
     "publish_at": "now"
+  },
+  {
+    "key": "04bcb6ed3af3",
+    "topic": "medical-expense-credit",
+    "title": "직장인 돈꿀팁 2편: 의료비 세액공제 15% #shorts",
+    "date": "2026-12-07",
+    "dir": "output\\2026-12-07_직장인_돈꿀팁_2편_의료비_세액공제_15",
+    "url": "https://youtube.com/shorts/8cXzAytKcpU",
+    "status": "uploaded",
+    "publish_at": "now",
+    "style": "chat"
   }
 ]
