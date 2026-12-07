@@ -140,5 +140,15 @@
     "url": "https://youtube.com/shorts/4i513_-rf4k",
     "status": "scheduled",
     "publish_at": "2026-12-10 19:00"
+  },
+  {
+    "key": "193aaa0aa2ee",
+    "topic": "hometown-donation",
+    "title": "직장인 돈꿀팁 1편: 고향사랑기부제 세액공제 10만 원 #shorts",
+    "date": "2026-12-06",
+    "dir": "output\\2026-12-07_직장인_돈꿀팁_1편_고향사랑기부제_세액공제_10만_원",
+    "url": "https://youtube.com/shorts/pLXp-U51RO4",
+    "status": "uploaded",
+    "publish_at": "now"
   }
 ]
