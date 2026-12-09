@@ -32,7 +32,7 @@ HISTORY_FILE = BASE_DIR / "history.json"
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 TARGET_SECONDS = float(env("TARGET_SECONDS", "20"))
 TARGET_TOLERANCE = 0.4  # 합성 후 길이가 20±0.8초를 벗어나면 말 속도를 미세 조정
-CLIP_PAD = 0.18  # 클립 사이 숨 고르기(초)
+CLIP_PAD = 0.06  # 클립 사이 추가 쉼(초). 각 클립 앞에 TTS 무음 ~0.1초가 이미 있다
 
 # ---- 대본 ----
 # 공백 포함 전체 나레이션 글자 수. 남성 InJoon +25% 실측: 숫자가 많으면 20초 ≈ 140~160자

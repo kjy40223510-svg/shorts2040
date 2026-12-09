@@ -115,6 +115,39 @@ def _render_wav(mp3: Path, wav: Path, tempo: float) -> None:
     _ffmpeg("-i", str(mp3), "-af", chain + ",loudnorm=I=-14:TP=-1.5:LRA=7", "-ar", "44100", "-ac", "2", str(wav))
 
 
+MAX_PAUSE = 0.16  # 문장 사이 쉼 상한(초). edge-tts는 마침표마다 ~0.5초 쉬어서 빠른 말투에선 '오디오가 빈' 느낌이 난다
+
+
+def _compact_pauses(wav: Path, words: list | None, max_gap: float = MAX_PAUSE) -> tuple[list | None, float]:
+    """단어 사이 쉼이 max_gap보다 길면 가운데를 잘라 줄이고, 뒤 단어 타이밍을 그만큼 당긴다."""
+    import wave
+    if not words or len(words) < 2:
+        return words, wav_duration(wav)
+    with wave.open(str(wav), "rb") as r:
+        params, sr = r.getparams(), r.getframerate()
+        data = np.frombuffer(r.readframes(r.getnframes()), dtype=np.int16).reshape(-1, r.getnchannels())
+    n = len(data)
+    keep, cuts, shift, out = [], [], 0.0, []
+    cursor = 0
+    for k, (s, e, w) in enumerate(words):
+        out.append((s - shift, e - shift, w))
+        if k + 1 < len(words):
+            gs, ge = e, words[k + 1][0]
+            if ge - gs > max_gap:
+                a = int(min(n, (gs + max_gap / 2) * sr))
+                b = int(min(n, (ge - max_gap / 2) * sr))
+                if b > a > cursor:
+                    keep.append(data[cursor:a])
+                    cursor = b
+                    shift += (b - a) / sr
+    keep.append(data[cursor:])
+    new = np.concatenate(keep)
+    with wave.open(str(wav), "wb") as wr:
+        wr.setparams(params)
+        wr.writeframes(new.astype(np.int16).tobytes())
+    return out, len(new) / sr
+
+
 def make_voice(texts: list[str], work: Path, engine: TTSEngine | None = None) -> list[dict]:
     """클립별 음성 + 단어 타이밍. 전체 길이가 목표(20초)에서 벗어나면 atempo로 미세 조정.
     반환: [{wav, duration, words:[(s,e,word)]}]"""
@@ -131,25 +164,26 @@ def make_voice(texts: list[str], work: Path, engine: TTSEngine | None = None) ->
                 if attempt == 2:
                     raise RuntimeError(f"TTS 실패({engine.name}): {exc}") from exc
         _render_wav(mp3, work / f"voice_{i}.wav", 1.0)
-        raw.append((mp3, words, wav_duration(work / f"voice_{i}.wav")))
+        _, dur0 = _compact_pauses(work / f"voice_{i}.wav", words)
+        raw.append((mp3, words, dur0))
 
     total = sum(d for *_, d in raw) + config.CLIP_PAD * len(raw)
     target, tol = config.TARGET_SECONDS, config.TARGET_TOLERANCE
     tempo = 1.0
     if abs(total - target) > tol:
-        # 말 속도는 ±12% 안에서만 조정 (그 이상은 부자연스러움 → 대본 길이 문제로 보고)
-        tempo = float(np.clip((total - config.CLIP_PAD * len(raw)) / (target - config.CLIP_PAD * len(raw)), 0.88, 1.12))
+        # 늘이는 건 5%까지만(늘어진 말은 어색하다, 조금 짧은 건 괜찮다), 빠르게는 12%까지
+        tempo = float(np.clip((total - config.CLIP_PAD * len(raw)) / (target - config.CLIP_PAD * len(raw)), 0.95, 1.12))
         print(f"[tts] 원본 {total:.2f}s → 목표 {target:.0f}s 맞추려 속도 x{tempo:.3f}")
 
     out = []
     for i, ((mp3, words, _), text) in enumerate(zip(raw, texts)):
         wav = work / f"voice_{i}.wav"
-        if tempo != 1.0:
-            _render_wav(mp3, wav, tempo)
-        dur = wav_duration(wav)
+        _render_wav(mp3, wav, tempo)
         if words:
             words = [(s / tempo, e / tempo, w) for s, e, w in words]
+            words, dur = _compact_pauses(wav, words)
         else:
+            dur = wav_duration(wav)
             words = _estimate_words(text, dur)
         out.append({"wav": wav, "duration": dur, "words": words, "text": text})
         print(f"[tts] clip{i}: {dur:.2f}s 단어 {len(words)}개  {text}")

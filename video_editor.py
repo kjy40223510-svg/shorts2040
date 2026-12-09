@@ -524,7 +524,7 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
             i = max(k for k in range(len(starts)) if starts[k] <= tt + 1e-6)
             local = tt - card_t[i]
             # 카드 팝: 강조어가 읽히는 순간부터 0.32초 동안 easeOutBack
-            pc = min(1.0, max(0.0, (local - 0.06) / 0.32))
+            pc = 1.0 if i == 0 else min(1.0, max(0.0, (local - 0.06) / 0.32))
             card_step = round(pc * 10)
             # 훅 클립은 처음 0.45초 흔들림
             shake = (f % 4) if (i == 0 and 0 <= local < 0.45) else -1
@@ -570,5 +570,62 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
 
     _run(["-ss", "0.6", "-i", str(out_path), "-frames:v", "1", str(out_path.with_name("preview.png"))],
          work / "ffmpeg.log")
+    render_thumbnail(script, out_path.with_name("thumbnail.jpg"))
     print(f"[edit] 완성 {out_path} ({total:.2f}s, BGM: {snd['bgm'] or '없음'}, 효과음 {snd['sfx']}개)")
     return {"path": str(out_path), "duration": round(total, 2), "bgm": snd["bgm"], "sfx": snd["sfx"]}
+
+
+# ================================================================ 썸네일 (Studio에 직접 올리는 1080x1920)
+def render_thumbnail(script: dict, dest: Path) -> Path:
+    """노란 빛줄기 배경 + 타깃 문구 + 아주 큰 금액 + 놀란 동전이.
+    피드에서 작게 보여도 읽히게 글자는 3덩어리만 둔다."""
+    banner = _lines(script["banner"])
+    hook_card = _plain(script["clips"][0]["card"]).replace("\n", "\n")
+    m = re.search(r"\*\*(.+?)\*\*", script["clips"][0]["card"]) or re.search(r"\*\*(.+?)\*\*", script["banner"])
+    big = (m.group(1) if m else hook_card.split("\n")[-1]).strip()
+    top = _plain(banner[0]) if banner else ""
+    rest = _plain(banner[1]).replace(big, "").strip() if len(banner) > 1 else ""
+    if not rest or rest == top or len(rest) <= 2:  # '최대' 같은 남은 꾸밈말만 있으면 행동 문구로
+        said = " ".join(c["narration"] for c in script["clips"])
+        rest = "받는 법" if re.search(r"공제|환급|돌려받|지원금|장려금|혜택|답례품", said) else "꼭 확인"
+    ser = re.search(r"돈꿀팁 \d+편", script.get("title", ""))
+
+    img = Image.new("RGBA", (W, H), (255, 196, 0, 255))
+    burst = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(burst)
+    cx, cy, r = W / 2, H * 0.46, 2000
+    for k in range(24):
+        a0 = 2 * math.pi * k / 24
+        a1 = a0 + math.pi / 24
+        d.polygon([(cx, cy), (cx + r * math.cos(a0), cy + r * math.sin(a0)), (cx + r * math.cos(a1), cy + r * math.sin(a1))],
+                  fill=(255, 226, 60, 255))
+    img.alpha_composite(burst)
+    vign = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(vign).rectangle([0, 0, W, H], outline=(200, 90, 0, 150), width=90)
+    img.alpha_composite(vign.filter(ImageFilter.GaussianBlur(70)))
+    d = ImageDraw.Draw(img)
+
+    y = 250
+    tag = f"직장인 {ser.group(0)}" if ser else "직장인 필수"
+    f = _font(64)
+    tw = d.textlength(tag, font=f)
+    d.rounded_rectangle([(W - tw) / 2 - 40, y - 46, (W + tw) / 2 + 40, y + 46], 46, fill=RED)
+    d.text(((W - tw) / 2, y - 40), tag, font=f, fill=WHITE)
+
+    size = _fit([top], 150, W - 120, 80)
+    _draw_rich(d, [top], size, 470, WHITE, WHITE, max(10, size // 9), BLACK)
+    size = _fit([big], 330, W - 80, 140)
+    _draw_rich(d, [big], size, 760, RED, RED, max(18, size // 11), WHITE)
+    _draw_rich(d, [big], size, 760, RED, RED, 0, None)
+    f = _font(_fit([rest], 130, W - 260, 70))
+    tw = d.textlength(rest, font=f)
+    d.rounded_rectangle([(W - tw) / 2 - 50, 990, (W + tw) / 2 + 50, 990 + f.size * 1.45], 30, fill=(17, 17, 17))
+    d.text(((W - tw) / 2, 990 + f.size * 0.16), rest, font=f, fill=YELLOW)
+
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))  # 노란 배경에서 동전이가 묻히지 않게 흰 후광
+    ImageDraw.Draw(glow).ellipse([W / 2 - 330, 1500 - 330, W / 2 + 410, 1500 + 330], fill=(255, 255, 255, 230))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(40)))
+    mas = styles.mascot(620, True, False)
+    _paste_center(img, mas, W / 2 + 40, 1500)
+    img.convert("RGB").save(dest, quality=92)
+    return dest

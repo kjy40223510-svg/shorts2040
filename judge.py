@@ -59,7 +59,7 @@ def ai_tells(script: dict) -> tuple[int, list[str]]:
     return min(20, pen), notes
 
 
-_OFFICIAL = re.compile(r"공식|국세청|홈택스|정부24|금융감독원|안내를 확인|확인하세요")
+_OFFICIAL = re.compile(r"공식|국세청|홈택스|정부24|금융감독원|금융위|고용노동부|복지로|서민금융|국토교통부|안내를 확인|확인하세요|확인해 보세요|확인해보세요")
 
 
 def chars_per_sec(rate: str | None = None) -> float:
@@ -228,7 +228,7 @@ def auto_fix(script: dict) -> dict:
 
 
 # ------------------------------------------------------------------ 제목/훅 A/B
-_KEY_NUM = re.compile(r"(?:최대\s*)?\d[\d,]*(?:\s*만)?(?:\s*\d[\d,]*\s*천)?\s*원|\d+(?:\.\d+)?%")
+_KEY_NUM = re.compile(r"(?:최대\s*)?\d[\d,]*(?:\s*만)?(?:\s*\d[\d,]*\s*천)?(?:\s*\d[\d,]*)?\s*원|\d+(?:\.\d+)?%")
 
 
 def _key_number(script: dict) -> str | None:
