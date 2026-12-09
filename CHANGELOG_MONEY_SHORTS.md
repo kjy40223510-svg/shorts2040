@@ -1,5 +1,14 @@
 # CHANGELOG — 돈꿀팁 쇼츠
 
+## 2026-12-09 사이클 1.4: 테마 다양화 (video-design 스킬 반영)
+
+### 변경
+- find-skills로 `digitalsamba/agent-video-toolkit@video-design`, `jezweb/claude-skills@color-palette` 설치. video-design의 규칙을 PIL 파이프라인에 맞게 옮겼다(Remotion 코드는 쓰지 않음).
+- 새 스타일 `flat`: 막(훅·핵심·행동)마다 색 면이 바뀌고 이웃 면은 명도가 다르다. 강조색은 읽는 숫자에만. 카드 상자·그림자 없이 큰 글씨.
+- 팔레트 6종(돈노랑·민트·코랄·블루·라임·핑크)을 업로드 순서로 돌리고, 바탕 무늬는 주제로 고른다(세금=장부 줄, 월급=달력, 집=평면도, 저축=모눈+상승선). `VIDEO_PALETTE`로 고정 가능.
+- 스타일 순환: flat, paper, chat, flat, neon, burst.
+- 썸네일도 그 영상의 훅 팔레트를 따른다.
+
 ## 2026-12-09 사이클 1.3: 오디오 빈 곳 제거, 썸네일, 시리즈
 
 ### 변경

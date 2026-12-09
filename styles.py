@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +21,88 @@ from PIL import Image, ImageDraw, ImageFilter
 
 import config
 
-STYLES = ["burst", "paper", "chat", "neon"]
+STYLES = ["flat", "paper", "chat", "flat", "neon", "burst"]  # flat은 팔레트×바탕 조합이라 두 번 넣는다
+
+# ---------------------------------------------------------------- flat: video-design 스킬 규칙 (2026-12-09)
+# 막(훅·핵심·행동)마다 색 면 하나, 이웃 면은 명도가 다르게. 강조색은 읽는 숫자에만.
+# (ground, ink, accent) × 3막
+PALETTES = {
+    "돈노랑": [((255, 212, 0), (17, 17, 17), (214, 40, 40)), ((255, 248, 225), (17, 17, 17), (214, 40, 40)),
+              ((22, 22, 21), (244, 241, 234), (255, 212, 0))],
+    "민트": [((46, 196, 182), (11, 29, 58), (255, 255, 255)), ((238, 246, 245), (11, 29, 58), (14, 140, 126)),
+            ((11, 29, 58), (255, 255, 255), (46, 196, 182))],
+    "코랄": [((255, 107, 74), (17, 17, 17), (255, 255, 255)), ((255, 243, 238), (17, 17, 17), (220, 60, 36)),
+            ((30, 26, 26), (255, 243, 238), (255, 107, 74))],
+    "블루": [((55, 113, 224), (255, 255, 255), (255, 224, 102)), ((238, 242, 248), (50, 62, 102), (55, 113, 224)),
+            ((50, 62, 102), (255, 255, 255), (240, 104, 89))],
+    "라임": [((197, 245, 61), (17, 17, 17), (124, 58, 237)), ((255, 255, 255), (17, 17, 17), (124, 58, 237)),
+            ((24, 25, 27), (239, 240, 241), (197, 245, 61))],
+    "핑크": [((255, 143, 177), (17, 17, 17), (255, 255, 255)), ((255, 245, 248), (17, 17, 17), (220, 50, 100)),
+            ((42, 16, 32), (255, 245, 248), (255, 143, 177))],
+}
+# 주제의 생김새를 바탕으로: 세금=장부 줄, 월급=달력, 집=평면도, 저축=모눈+상승선
+GROUNDS = [("blueprint", r"월세|전세|집|청약|주택|아파트"), ("calendar", r"월급|최저임금|시급|연금|주휴"),
+           ("graph", r"적금|저축|금리|투자|이자|목돈"), ("ledger", r".")]
+CTX: dict = {"palette": "돈노랑", "ground": "ledger"}
+
+
+def configure(script: dict) -> dict:
+    """영상마다 팔레트와 바탕을 정한다. 팔레트는 업로드 기록 수로 돌리고, 바탕은 대본 주제로 고른다."""
+    text = " ".join(c.get("narration", "") for c in script.get("clips", [])) + script.get("title", "")
+    try:
+        n = len(json.loads(Path(config.HISTORY_FILE).read_text(encoding="utf-8")))
+    except Exception:
+        n = sum(map(ord, script.get("title", "")))
+    names = list(PALETTES)
+    forced = script.get("palette") or os.getenv("VIDEO_PALETTE")
+    CTX["palette"] = forced if forced in PALETTES else names[n % len(names)]
+    CTX["ground"] = next(g for g, rx in GROUNDS if re.search(rx, text))
+    return CTX
+
+
+def field(idx: int):
+    acts = PALETTES[CTX["palette"]]
+    return acts[min(idx, len(acts) - 1)]
+
+
+def _lum(c) -> float:
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def draw_ground(img: Image.Image, ink, kind: str, alpha: int = 34) -> None:
+    """바탕 무늬: 잉크색 10~16% 가는 선."""
+    w, h = img.size
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    col = tuple(ink) + (alpha,)
+    if kind == "ledger":
+        for y in range(80, h, 110):
+            d.line([(0, y), (w, y)], fill=col, width=3)
+        d.line([(w - 260, 0), (w - 260, h)], fill=col, width=3)
+        d.line([(w - 250, 0), (w - 250, h)], fill=col, width=3)
+    elif kind == "calendar":
+        cw = w / 7
+        for k in range(1, 7):
+            d.line([(k * cw, 0), (k * cw, h)], fill=col, width=3)
+        for y in range(60, h, 190):
+            d.line([(0, y), (w, y)], fill=col, width=3)
+    elif kind == "graph":
+        for x in range(0, w, 70):
+            d.line([(x, 0), (x, h)], fill=col, width=2)
+        for y in range(0, h, 70):
+            d.line([(0, y), (w, y)], fill=col, width=2)
+        pts = [(x, h * 0.85 - (x / w) * h * 0.55 - 60 * math.sin(x / 90)) for x in range(0, w + 40, 40)]
+        d.line(pts, fill=tuple(ink) + (alpha * 2,), width=8)
+    else:  # blueprint
+        for (x0, y0, x1, y1) in [(80, 120, 620, 700), (620, 120, 1160, 520), (620, 520, 1160, 1100),
+                                 (80, 700, 620, 1400), (80, 1400, 1160, 1900)]:
+            d.rectangle([x0, y0, x1, y1], outline=col, width=5)
+        for (x, y) in [(350, 700), (890, 520), (620, 900)]:
+            d.arc([x - 70, y - 70, x + 70, y + 70], 0, 90, fill=col, width=4)
+    img.alpha_composite(layer)
+
+
+
 
 WHITE, BLACK = (255, 255, 255), (0, 0, 0)
 YELLOW, RED, INK = (255, 221, 0), (229, 36, 33), (17, 17, 17)
@@ -32,6 +114,7 @@ THEME = {
     "paper": {"panel_hi": YELLOW, "cap": (INK, RED, True, WHITE), "floaters": 2},
     "chat": {"panel_hi": YELLOW, "cap": (INK, RED, False, None), "floaters": 0},
     "neon": {"panel_hi": MINT, "cap": (WHITE, MINT, True, BLACK), "floaters": 0},
+    "flat": {"panel_hi": YELLOW, "cap": None, "floaters": 0},  # 자막색은 막마다 field()에서
 }
 
 
@@ -52,6 +135,12 @@ def background_image(style: str, dest: Path, seed: int) -> Path | None:
         return None  # 기존 그라데이션 그대로
     w, h = 1240, 2000
     rng = np.random.default_rng(seed)
+    if style == "flat":  # seed = 클립(막) 번호
+        ground, ink, _ = field(seed)
+        img = Image.new("RGBA", (w, h), tuple(ground) + (255,))
+        draw_ground(img, ink, CTX["ground"], 30 if _lum(ground) < 90 else 38)
+        img.convert("RGB").save(dest)
+        return dest
     if style == "paper":
         img = Image.new("RGB", (w, h), (250, 244, 228))
         d = ImageDraw.Draw(img)
@@ -84,8 +173,14 @@ def background_image(style: str, dest: Path, seed: int) -> Path | None:
 
 
 # ================================================================ 카드
-def card(style: str, lines: list[str], size: int, tw: float, draw_rich, font) -> Image.Image:
+def card(style: str, lines: list[str], size: int, tw: float, draw_rich, font, idx: int = 0) -> Image.Image:
     """style별 핵심 카드. burst는 video_editor.render_card가 그린다."""
+    if style == "flat":  # 상자 없이 면 위에 큰 글씨, 읽는 숫자만 강조색
+        _, ink, acc = field(idx)
+        big = int(size * 1.25)
+        img = Image.new("RGBA", (int(tw * 1.25 + 120), int(big * 1.05 * len(lines) + 80)), (0, 0, 0, 0))
+        draw_rich(ImageDraw.Draw(img), lines, big, img.height / 2, ink, acc, 0, None, 1.02, canvas_w=img.width)
+        return img
     cw, ch = int(tw + 140), int(size * 1.18 * len(lines) + 110)
     pad = 50
     img = Image.new("RGBA", (cw + 2 * pad, ch + 2 * pad + (60 if style == "chat" else 0)), (0, 0, 0, 0))

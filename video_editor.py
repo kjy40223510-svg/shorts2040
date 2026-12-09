@@ -106,14 +106,14 @@ def render_panel(banner: str, hi=YELLOW) -> Image.Image:
     return img
 
 
-def render_card(text: str, style: str = "burst") -> Image.Image:
+def render_card(text: str, style: str = "burst", idx: int = 0) -> Image.Image:
     """흰 카드 + 큰 글씨(**강조**는 빨강). 그림자 포함 RGBA. 다른 스타일은 styles.card."""
     lines = _lines(text)
     size = _fit(lines, 150, 760, 60)
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     tw = max(probe.textlength(_plain(l), font=_font(size)) for l in lines)
     if style != "burst":
-        return styles.card(style, lines, size, tw, _draw_rich, _font)
+        return styles.card(style, lines, size, tw, _draw_rich, _font, idx)
     cw, ch = int(tw + 140), int(size * 1.18 * len(lines) + 110)
     pad = 40
     img = Image.new("RGBA", (cw + 2 * pad, ch + 2 * pad), (0, 0, 0, 0))
@@ -130,14 +130,18 @@ def render_card(text: str, style: str = "burst") -> Image.Image:
 _NUMERIC = re.compile(r"\d[\d,.]*\s*(?:%|(?:천만|백만|만|억|천)\s*원|천만|백만|만|억|천|원|배|개|년|월|일|시간|분|초)?")
 
 
-def render_caption(text: str, style: str = "burst") -> Image.Image:
+def render_caption(text: str, style: str = "burst", idx: int = 0) -> Image.Image:
     """자막: 흰 글씨 + 굵은 검정 외곽선. **표시** 구간(지금 읽는 단어)은 노랑.
     표시가 없으면 숫자 구간을 노랑으로."""
     if "**" in text:
         marked, text = text, text.replace("**", "")
     else:
         marked = _NUMERIC.sub(lambda m: f"**{m.group(0)}**", text)
-    base, hi, use_stroke, stroke_col = styles.THEME[style]["cap"]
+    if style == "flat":
+        _, base, hi = styles.field(idx)
+        use_stroke, stroke_col = False, None
+    else:
+        base, hi, use_stroke, stroke_col = styles.THEME[style]["cap"]
     size = _fit([text], 116 if style != "chat" else 96, 900 if style != "chat" else 760, 56)
     stroke = max(8, size // 9) if use_stroke else 0
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
@@ -462,6 +466,7 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
 
     # --- 스타일 (영상마다 돌려 쓴다)
     style = styles.pick_style(script)
+    styles.configure(script)
     theme = styles.THEME[style]
     # 채널 캐릭터 '동전이': chat은 카드 말풍선 아래, 나머지는 왼쪽 아래
     m_size, m_x, m_y = (300, 180, 1230) if style == "chat" else (380, 230, 1640)
@@ -471,8 +476,8 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
 
     # --- 정적 레이어
     panel = render_panel(script["banner"], theme["panel_hi"])
-    cards = [render_card(c["card"], style) for c in script["clips"]]
-    captions = [[render_caption(mk, style) for _, _, _, mk, _ in ph] for ph in clip_phr]
+    cards = [render_card(c["card"], style, k) for k, c in enumerate(script["clips"])]
+    captions = [[render_caption(mk, style, k) for _, _, _, mk, _ in ph] for k, ph in enumerate(clip_phr)]
     cta = render_cta()
     icons = [clip_icons(c) for c in script["clips"]]
     heroes = [render_icon(ic[0], 380) for ic in icons]
@@ -590,7 +595,12 @@ def render_thumbnail(script: dict, dest: Path) -> Path:
         rest = "받는 법" if re.search(r"공제|환급|돌려받|지원금|장려금|혜택|답례품", said) else "꼭 확인"
     ser = re.search(r"돈꿀팁 \d+편", script.get("title", ""))
 
-    img = Image.new("RGBA", (W, H), (255, 196, 0, 255))
+    styles.configure(script)
+    g, ink, acc = styles.field(0)
+    ray = tuple(min(255, int(v * 1.08 + 12)) for v in g) if styles._lum(g) < 200 else tuple(int(v * 0.93) for v in g)
+    big_col = acc if abs(styles._lum(acc) - styles._lum(g)) > 60 else ink
+    edge = BLACK if styles._lum(big_col) > 150 else WHITE
+    img = Image.new("RGBA", (W, H), tuple(g) + (255,))
     burst = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(burst)
     cx, cy, r = W / 2, H * 0.46, 2000
@@ -598,10 +608,10 @@ def render_thumbnail(script: dict, dest: Path) -> Path:
         a0 = 2 * math.pi * k / 24
         a1 = a0 + math.pi / 24
         d.polygon([(cx, cy), (cx + r * math.cos(a0), cy + r * math.sin(a0)), (cx + r * math.cos(a1), cy + r * math.sin(a1))],
-                  fill=(255, 226, 60, 255))
+                  fill=tuple(ray) + (255,))
     img.alpha_composite(burst)
     vign = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(vign).rectangle([0, 0, W, H], outline=(200, 90, 0, 150), width=90)
+    ImageDraw.Draw(vign).rectangle([0, 0, W, H], outline=tuple(int(v * 0.6) for v in g) + (150,), width=90)
     img.alpha_composite(vign.filter(ImageFilter.GaussianBlur(70)))
     d = ImageDraw.Draw(img)
 
@@ -615,8 +625,8 @@ def render_thumbnail(script: dict, dest: Path) -> Path:
     size = _fit([top], 150, W - 120, 80)
     _draw_rich(d, [top], size, 470, WHITE, WHITE, max(10, size // 9), BLACK)
     size = _fit([big], 330, W - 80, 140)
-    _draw_rich(d, [big], size, 760, RED, RED, max(18, size // 11), WHITE)
-    _draw_rich(d, [big], size, 760, RED, RED, 0, None)
+    _draw_rich(d, [big], size, 760, big_col, big_col, max(18, size // 11), edge)
+    _draw_rich(d, [big], size, 760, big_col, big_col, 0, None)
     f = _font(_fit([rest], 130, W - 260, 70))
     tw = d.textlength(rest, font=f)
     d.rounded_rectangle([(W - tw) / 2 - 50, 990, (W + tw) / 2 + 50, 990 + f.size * 1.45], 30, fill=(17, 17, 17))
