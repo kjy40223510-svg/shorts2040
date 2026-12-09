@@ -25,6 +25,40 @@ _GREETING = re.compile(r"안녕|여러분|반가워|오늘은 .{0,10}(?:알려|�
 _HYPE = re.compile(r"무조건|100% |절대|역대급|미쳤|충격|대박|레전드")
 _CTA = re.compile(r"댓글|저장|구독|다음 편|다음편|공유|알려줘")
 _LOOP = re.compile(r"이거|딱|이 방법|\d가지|하나만|진짜")
+# AI 티 (korean-humanizer 스킬의 패턴 카탈로그 중 쇼츠 대본에 해당하는 것만, 2026-12-09)
+# (정규식, 감점, 이름) — 나레이션 기준. 감점 합계는 최대 20.
+_CONNECTIVE_COMMA = re.compile(r"(?<=[가-힣])(고|며|지만|면서|어서|아서|해서|는데|니까|으면|하면|려면),(?=\s)")
+_AI_TELLS = [
+    (_CONNECTIVE_COMMA, 2, "C-11 연결어미 뒤 쉼표"),
+    (re.compile(r"[—–]"), 3, "J-2 줄표"),
+    (re.compile(r"·"), 1, "J-2 가운뎃점 나열(TTS가 끊어 읽음)"),
+    (re.compile(r"을 통해|를 통해|에 대해|에 대한|에 있어서|의 경우|중 하나|라는 사실"), 2, "A-1 번역체 조사"),
+    (re.compile(r"되어지|보여지|여겨지|에 의해"), 2, "A-8 피동"),
+    (re.compile(r"다채로운|진정한|궁극적|필수적|혁신적|획기적|압도적|선사|자리매김|담아내|녹여내"), 3, "D-4 AI 상투어"),
+    (re.compile(r"결론적으로|요약하면|정리하면|따라서|그러므로|이를 통해"), 2, "D-1 결산 피벗"),
+    (re.compile(r"것이 중요|필요가 있|명심|살펴보|알아보겠|알아볼게"), 2, "I-4 설교·예고 멘트"),
+    (re.compile(r"인 것이다|한 것이다|는 것이다"), 2, "I-1 ~인 것이다"),
+    (re.compile(r"물론이|도움이 되|궁금한 점|좋은 질문"), 3, "챗봇 말투"),
+    (re.compile(r"또한|아울러|더불어|나아가|게다가"), 1, "H-1 문두 접속사"),
+]
+
+
+def ai_tells(script: dict) -> tuple[int, list[str]]:
+    """나레이션의 AI 티 감점과 메모. 제목의 'X: Y' 콜론 부제도 본다."""
+    text = " ".join(c["narration"] for c in script["clips"])
+    pen, notes = 0, []
+    for rx, w, name in _AI_TELLS:
+        hits = rx.findall(text)
+        if hits:
+            pen += w * len(hits)
+            ex = [h if isinstance(h, str) else h[0] for h in hits][:3]
+            notes.append(f"{name} {len(hits)}회 ({', '.join(ex)})")
+    if re.search(r"\S: \S", script.get("title", "")):
+        pen += 2
+        notes.append("C-10 제목 콜론 부제 'X: Y'")
+    return min(20, pen), notes
+
+
 _OFFICIAL = re.compile(r"공식|국세청|홈택스|정부24|금융감독원|안내를 확인|확인하세요")
 
 
@@ -159,14 +193,18 @@ def score(script: dict, item: dict) -> dict:
         notes["accuracy"].append("설명에 공식 안내 확인 문구 없음")
     a = max(0, min(25, a))
 
-    total = h + p + r + a
-    return {"total": total, "hook": h, "pacing": p, "retention": r, "accuracy": a,
+    nat_pen, nat_notes = ai_tells(script)
+    if nat_notes:
+        notes["natural"] = nat_notes
+    total = max(0, h + p + r + a - nat_pen)
+    return {"total": total, "hook": h, "pacing": p, "retention": r, "accuracy": a, "ai_tell_penalty": nat_pen,
             "est_seconds": round(est, 1), "chars": n, "notes": {k: v for k, v in notes.items() if v}}
 
 
 def feedback(result: dict) -> str:
     lines = [f"- [{k}] {m}" for k, ms in result["notes"].items() for m in ms]
-    return "심사 점수 {total}/100 (훅 {hook}, 호흡 {pacing}, 유도 {retention}, 정확 {accuracy}). 고칠 점:\n".format(**result) + "\n".join(lines)
+    return ("심사 점수 {total}/100 (훅 {hook}, 호흡 {pacing}, 유도 {retention}, 정확 {accuracy}, AI 티 -{pen}). 고칠 점:\n"
+            .format(pen=result.get("ai_tell_penalty", 0), **result) + "\n".join(lines))
 
 
 # ------------------------------------------------------------------ 자동 보정 (오프라인)
@@ -179,6 +217,10 @@ def auto_fix(script: dict) -> dict:
     last = s["clips"][-1]
     if "?" not in last["narration"][-25:]:
         last["narration"] = last["narration"].rstrip(".! ") + ". 형누나들은 어때?"
+    for c in s["clips"]:  # AI 티 중 기계적으로 고칠 수 있는 것: 연결어미 뒤 쉼표, 줄표, 가운뎃점
+        c["narration"] = _CONNECTIVE_COMMA.sub(r"\1", c["narration"])
+        c["narration"] = re.sub(r"\s*[—–]\s*", ", ", c["narration"]).replace("·", ", ")
+    s["title"] = re.sub(r"^(.+?): (.+)$", r"\2 (\1)", s.get("title", "")) if re.search(r"\S: \S", s.get("title", "")) else s.get("title", "")
     pc = s.get("pinned_comment", "").strip()
     if pc and not (pc.endswith("?") or pc.endswith("요")):
         s["pinned_comment"] = pc.rstrip(".!") + "?"
@@ -202,6 +244,8 @@ def title_score(title: str) -> tuple[int, list[str]]:
     타깃 호명·시리즈·질문형이 강했고, 숫자·손실회피·기한만 있는 텍스트형은 약했다. 표본이 작아 차이를 크게 두지 않는다."""
     why, s = [], 0
     t = title.replace("#shorts", "").strip()
+    if re.search(r"\S: \S", t):
+        s -= 1; why.append("콜론 부제(AI 티) -1")
     if len(t) <= 34:
         s += 2; why.append("짧음(모바일 한 줄)")
     if re.search(r"월급|직장인|형누나|신혼|자취|사회초년생|맞벌이", t):
@@ -243,7 +287,7 @@ def title_candidates(script: dict, item: dict) -> list[str]:
         cands.append(f"직장인 {topic}, {num} 바뀌는 거 알아?")
     else:
         cands.append(f"직장인 {topic}, 이거 알아?")
-    cands.append(f"직장인 돈꿀팁 {_series_no()}편: {topic}" + (f" {num}" if num else ""))
+    cands.append(f"{topic}" + (f" {num}" if num else "") + f" (직장인 돈꿀팁 {_series_no()}편)")
     out = []
     for c in cands:
         c = re.sub(r"\s+", " ", c).strip()
