@@ -18,8 +18,9 @@ import config
 
 # TTS_RATE(edge-tts InJoon) 실측 초당 글자 수. 사이 값은 선형 보간.
 _RATE_CPS = [(25, 8.16), (60, 10.45), (85, 12.08), (100, 13.06)]
-_MONEY = re.compile(r"\d[\d,.]*\s*(?:만|천|억)?\s*(?:\d[\d,]*\s*)?(?:천\s*)?(?:원|%|퍼센트)")
-_AUDIENCE = re.compile(r"형누나들|직장인|자취생|신혼|사회초년생|맞벌이|\S+(?:는|하는|있는|쓰는|사는) (?:사람|분)")
+_MONEY = re.compile(r"\d[\d,.]*\s*(?:만|천|억)?\s*(?:\d[\d,]*\s*)?(?:천\s*)?(?:원|%|퍼센트)|\d{2}\s*세(?!금)")  # 연금 주제는 수령 나이가 핵심 숫자
+_AUDIENCE = re.compile(r"\d+년대?생|형누나들|직장인|자취생|신혼|사회초년생|맞벌이|50대|60대|5060|중장년|은퇴|퇴직|노후|부모님|"
+                       r"\S+(?:는|하는|있는|쓰는|사는|받는|앞둔|내는|다니는|드신|이라면) (?:사람|분)|\S+이라면")
 _LOSS_GAIN = re.compile(r"손해|날려|날아|놓치|모르면|아끼|아껴|돌려받|환급|공짜|무료|더 받|덜 내|새는|버리는|떼간|빠져")
 _GREETING = re.compile(r"안녕|여러분|반가워|오늘은 .{0,10}(?:알려|소개)")
 _HYPE = re.compile(r"무조건|100% |절대|역대급|미쳤|충격|대박|레전드")
@@ -216,7 +217,8 @@ def auto_fix(script: dict) -> dict:
     c0["narration"] = re.sub(r"^(?:[^.!?]*안녕[^.!?]*[.!?]\s*)", "", c0["narration"]).strip() or c0["narration"]
     last = s["clips"][-1]
     if "?" not in last["narration"][-25:]:
-        last["narration"] = last["narration"].rstrip(".! ") + ". 형누나들은 어때?"
+        tail = ". 형누나들은 어때?" if config.SCRIPT_TONE == "hyung" else ". 어떻게 하고 계세요?"
+        last["narration"] = last["narration"].rstrip(".! ") + tail
     for c in s["clips"]:  # AI 티 중 기계적으로 고칠 수 있는 것: 연결어미 뒤 쉼표, 줄표, 가운뎃점
         c["narration"] = _CONNECTIVE_COMMA.sub(r"\1", c["narration"])
         c["narration"] = re.sub(r"\s*[—–]\s*", ", ", c["narration"]).replace("·", ", ")
@@ -248,7 +250,7 @@ def title_score(title: str) -> tuple[int, list[str]]:
         s -= 1; why.append("콜론 부제(AI 티) -1")
     if len(t) <= 34:
         s += 2; why.append("짧음(모바일 한 줄)")
-    if re.search(r"월급|직장인|형누나|신혼|자취|사회초년생|맞벌이", t):
+    if re.search(r"월급|직장인|형누나|신혼|자취|사회초년생|맞벌이|50대|60대|5060|중년|은퇴|노후|퇴직|부모님|연금 받는|\d+년생|년대생", t):
         s += 3; why.append("타깃 호명·공감")
     if re.search(r"\d탄|\d편|첫번째|[①-⑩]|시리즈", t):
         s += 3; why.append("시리즈")
@@ -281,13 +283,16 @@ def title_candidates(script: dict, item: dict) -> list[str]:
     # '손해' 틀은 놓치면 실제로 못 받는 돈(공제·환급·지원)일 때만. 보험료 인상 같은 주제엔 과장이 된다.
     benefit = bool(re.search(r"공제|환급|장려금|지원|혜택|적금|할인|돌려", item.get("topic", "")))
     cands = [script["title"]]
+    senior = config.SCRIPT_TONE != "hyung"
+    who = "" if senior else "직장인 "
     if num and benefit:
-        cands.append(f"직장인 {topic}, {num} 챙겼어?")
+        cands.append(f"{who}{topic}, {num} 챙기셨어요?" if senior else f"{who}{topic}, {num} 챙겼어?")
     elif num:
-        cands.append(f"직장인 {topic}, {num} 바뀌는 거 알아?")
+        cands.append(f"{topic}, {num} 바뀌는 거 아세요?" if senior else f"{who}{topic}, {num} 바뀌는 거 알아?")
     else:
-        cands.append(f"직장인 {topic}, 이거 알아?")
-    cands.append(f"{topic}" + (f" {num}" if num else "") + f" (직장인 돈꿀팁 {_series_no()}편)")
+        cands.append(f"{topic}, 이거 아세요?" if senior else f"{who}{topic}, 이거 알아?")
+    series = "돈꿀팁" if senior else "직장인 돈꿀팁"
+    cands.append(f"{topic}" + (f" {num}" if num else "") + f" ({series} {_series_no()}편)")
     out = []
     for c in cands:
         c = re.sub(r"\s+", " ", c).strip()
@@ -303,7 +308,14 @@ def hook_candidates(script: dict, item: dict) -> list[str]:
     topic = re.sub(r"\s*\(.*?\)", "", item.get("topic", "")).strip()
     cands = [orig]
     benefit = bool(re.search(r"공제|환급|장려금|지원|혜택|적금|할인|돌려", item.get("topic", "")))
-    if num and benefit:
+    if config.SCRIPT_TONE != "hyung":
+        if num and benefit:
+            cands.append(f"{num}, 이거 모르면 그냥 못 받아요.")
+            cands.append(f"{topic} 챙기셨어요? 안 하면 {num} 손해예요.")
+        elif num:
+            cands.append(f"{num}, 이거 바뀌는 거 아세요?")
+            cands.append(f"{num}! 내년부터 이렇게 바뀝니다.")
+    elif num and benefit:
         cands.append(f"{num}, 형누나들 이거 모르면 그냥 날려!")
         cands.append(f"형누나들, {topic} 챙겼어? 안 하면 {num} 손해야!")
     elif num:

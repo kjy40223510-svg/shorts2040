@@ -39,7 +39,7 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-SYSTEM_TEMPLATE = """너는 20~40대 직장인·신혼부부·사회초년생을 위한 한국어 유튜브 쇼츠 작가다.
+SYSTEM_TEMPLATE = """너는 45~64세 중장년(퇴직 준비, 연금, 건강보험, 자녀 독립 시기)을 위한 한국어 유튜브 쇼츠 작가다.
 관심사: 돈, 시간 절약, 손해 회피, 비교 논쟁.
 
 출력 규칙
@@ -76,14 +76,19 @@ TONES = {
     "hyung": "동생이 형누나들한테 꿀팁 알려주듯 친근한 반말 ('~거든', '~해', '~야'). 시청자는 '형누나들'로 부르고 "
              "'너', '야'로 부르지 않는다. 빠르고 시원시원하게. 욕설·비하·특정 유튜버 흉내 금지. description만 해요체로 정리.",
     "polite": "친근한 해요체.",
+    "senior": "5060 시청자에게 믿을 만한 동네 세무 상담사처럼 또박또박 해요체('~예요', '~하세요'). 반말, '형누나들', "
+              "'여러분' 호칭은 쓰지 않는다. 호명은 상황으로 한다('국민연금 받는 분', '퇴직 앞둔 분', '50대 이상이라면'). "
+              "어려운 용어는 한 번 풀어서 말한다. 마지막 컷에는 구독할 이유 한 마디('바뀔 때마다 알려드릴게요, 구독해 두세요')와 "
+              "시청자에게 묻는 질문을 넣는다. 과장·공포 조장 금지.",
 }
 HOOK_RULES = {
     "hyung": "인사('안녕') 없이, 첫 문장 안에 '형누나들'과 손해·이득 금액을 함께 넣어 1초 안에 돈 얘기가 나오게 (예: '청약통장 있는 형누나들, 이거 안 하면 120만 원 날려!').",
     "polite": "인사 없이",
+    "senior": "인사 없이 첫 문장에 대상(상황 호명)과 금액을 함께 넣어 1초 안에 돈 얘기가 나오게 (예: '국민연금 받는 분, 이거 모르면 매달 덜 받아요').",
 }
 SYSTEM = SYSTEM_TEMPLATE.format(min_chars=config.NARRATION_MIN, max_chars=config.NARRATION_MAX,
-                                tone=TONES.get(config.SCRIPT_TONE, TONES["hyung"]),
-                                hook_rule=HOOK_RULES.get(config.SCRIPT_TONE, HOOK_RULES["hyung"]))
+                                tone=TONES.get(config.SCRIPT_TONE, TONES["senior"]),
+                                hook_rule=HOOK_RULES.get(config.SCRIPT_TONE, HOOK_RULES["senior"]))
 
 
 class ScriptError(RuntimeError):

@@ -172,5 +172,17 @@
     "status": "scheduled",
     "publish_at": "2026-12-11 12:00",
     "style": "paper"
+  },
+  {
+    "key": "d23ec94b3187",
+    "topic": "pension-age-by-birth",
+    "title": "1961~1969년생 국민연금 몇 살부터 받을까? #shorts",
+    "date": "2026-12-10",
+    "dir": "output6-12-10_1961_1969년생_국민연금_몇_살부터_받을까",
+    "url": "https://youtube.com/shorts/ukCx7K1xv9k",
+    "status": "scheduled",
+    "publish_at": "2026-12-11 19:00",
+    "style": "paper",
+    "tone": "senior"
   }
 ]

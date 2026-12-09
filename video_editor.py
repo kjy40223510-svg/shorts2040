@@ -479,6 +479,7 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
     cards = [render_card(c["card"], style, k) for k, c in enumerate(script["clips"])]
     captions = [[render_caption(mk, style, k) for _, _, _, mk, _ in ph] for k, ph in enumerate(clip_phr)]
     cta = render_cta()
+    cta_sub = render_cta("구독하면 바뀔 때 알려드려요 ▼")  # 구독 이유를 같이 보여준다
     icons = [clip_icons(c) for c in script["clips"]]
     heroes = [render_icon(ic[0], 380) for ic in icons]
     slots = [sl for sl in _FLOAT_SLOTS if not (sl[0] < 320 and sl[1] > 1350)][:theme["floaters"]]
@@ -536,12 +537,14 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
             # 현재 구절과 팝 단계
             j = max([k for k, st in enumerate(clip_phr[i]) if st[0] <= tt + 1e-6], default=-1)
             pop = min(4, int((tt - clip_phr[i][j][4]) * FPS)) if j >= 0 else 0
-            cta_on = i == len(starts) - 1 and tt >= last_q
-            pulse = round((math.sin((tt - last_q) * 7) + 1) * 2) if cta_on else -1
+            # 마지막 컷 내내: 구독 버튼 → 질문이 나오면 댓글 버튼과 번갈아
+            cta_on = i == len(starts) - 1 and tt >= starts[i] + 0.6
+            which = 1 if (cta_on and (tt < last_q or int((tt - last_q) / 1.2) % 2)) else 0
+            pulse = round((math.sin((tt - starts[i]) * 7) + 1) * 2) if cta_on else -1
             # 강조어가 나오기 전 빈 가운데: 주제 아이콘이 튀어나와 통통 튄다
             hero_t = tt - starts[i]
             hero_step = -1 if (card_step > 0 or heroes[i] is None) else min(10, int(hero_t / 0.03))
-            key = (i, card_step, shake, j, pop, pulse)
+            key = (i, card_step, shake, j, pop, pulse, which)
             if key != last_key:
                 fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
                 if card_step > 0:
@@ -552,7 +555,7 @@ def assemble(script: dict, voices: list[dict], backgrounds: list[dict], out_path
                     cap = _scaled(captions[i][j], 0.82 + 0.045 * pop)
                     _paste_center(fr, cap, W - 50 - cap.width / 2 if cap_right else W / 2, CAPTION_CY)
                 if cta_on:
-                    _paste_center(fr, _scaled(cta, 1 + 0.02 * pulse), cta_cx, CTA_CY)
+                    _paste_center(fr, _scaled(cta_sub if which else cta, 1 + 0.02 * pulse), cta_cx, CTA_CY)
                 last_key, top = key, fr
             frame = panel.copy()
             for spr, x, y, ph in floaters[i]:
@@ -616,7 +619,11 @@ def render_thumbnail(script: dict, dest: Path) -> Path:
     d = ImageDraw.Draw(img)
 
     y = 250
-    tag = f"직장인 {ser.group(0)}" if ser else "직장인 필수"
+    if config.SCRIPT_TONE == "hyung":
+        tag = f"직장인 {ser.group(0)}" if ser else "직장인 필수"
+    else:  # 시청자 다수 45~64세: '직장인' 대신 출생연도·5060 호명
+        yr = re.search(r"\d{2,4}(?:~\d{2,4})?년대?생", script.get("title", ""))
+        tag = yr.group(0) + " 필수" if yr else (ser.group(0).replace("직장인 ", "") if ser else "5060 필수")
     f = _font(64)
     tw = d.textlength(tag, font=f)
     d.rounded_rectangle([(W - tw) / 2 - 40, y - 46, (W + tw) / 2 + 40, y + 46], 46, fill=RED)

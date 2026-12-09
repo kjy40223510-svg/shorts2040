@@ -49,7 +49,7 @@ TTS_VOICE = env("TTS_VOICE", "ko-KR-InJoonNeural")  # 남성. 여성은 ko-KR-Su
 TTS_RATE = env("TTS_RATE", "+85%")  # 빠른 한국식 말투 (약 12자/초 → 20초 ≈ 200~235자)
 TTS_PITCH = env("TTS_PITCH", "+0Hz")  # 예: -5Hz 낮고 묵직하게, +5Hz 밝게
 # 대본 말투: hyung = 친한 형이 알려주는 반말, polite = 해요체
-SCRIPT_TONE = env("SCRIPT_TONE", "hyung")
+SCRIPT_TONE = env("SCRIPT_TONE", "senior")  # 시청자 다수가 45~64세 (Studio, 2026-12-09)
 PEXELS_API_KEY = env("PEXELS_API_KEY")
 BGM_PATH = env("BGM_PATH")  # 비우면 assets/bgm/ 안의 첫 파일, 없으면 BGM 없음
 BGM_VOLUME = float(env("BGM_VOLUME", "0.22") or 0)
