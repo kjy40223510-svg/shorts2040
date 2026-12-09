@@ -161,5 +161,16 @@
     "status": "uploaded",
     "publish_at": "now",
     "style": "chat"
+  },
+  {
+    "key": "96556ca4f2be",
+    "topic": "min-wage-2027",
+    "title": "2027 최저 월급 223만 6,300원 (직장인 돈꿀팁 3편) #shorts",
+    "date": "2026-12-09",
+    "dir": "output\\2026-12-09_2027_최저임금_223만_6_300원_직장인_돈꿀팁_",
+    "url": "https://youtube.com/shorts/EJYi3ArEs_I",
+    "status": "scheduled",
+    "publish_at": "2026-12-11 12:00",
+    "style": "paper"
   }
 ]
