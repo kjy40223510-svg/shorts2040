@@ -1,0 +1,15 @@
+{
+  "_설명": "복사해서 <YYYY-MM>.json 으로 저장. 아래 예시 숫자는 가짜(형식 예시)이니 반드시 바꾸세요. real_won = 조건을 모두 채웠을 때 실제 받는 돈. source = 카드사 공식 이벤트 페이지 URL, 앱 화면이면 'app 캡처 YYYY-MM-DD 토스'처럼.",
+  "rows": [
+    {"route": "토스", "issuer": "신한카드", "card": "예시카드A", "type": "신용",
+     "max_won": 500000, "real_won": 200000, "min_spend_won": 100000, "annual_fee_won": 15000,
+     "conditions": "응모 후 10만원 이상 이용, 직전 6개월 신한 신용카드 이용 없음",
+     "period": "2099.1.1~1.31", "source": "app 캡처 2099-01-02 토스", "checked_at": "2099-01-02"},
+    {"route": "카카오페이", "issuer": "롯데카드", "card": "예시카드B", "type": "신용",
+     "max_won": 600000, "real_won": 180000, "min_spend_won": 100000, "annual_fee_won": 12000,
+     "conditions": "응모 후 10만원 이상 이용", "period": "2099.1.1~1.31", "source": "app 캡처 2099-01-02 카카오페이", "checked_at": "2099-01-02"},
+    {"route": "네이버페이", "issuer": "KB국민카드", "card": "예시체크C", "type": "체크",
+     "max_won": 50000, "real_won": 30000, "min_spend_won": 50000, "annual_fee_won": 0,
+     "conditions": "첫 발급, 5만원 이상 이용", "period": "2099.1.1~1.31", "source": "app 캡처 2099-01-02 네이버페이", "checked_at": "2099-01-02"}
+  ]
+}

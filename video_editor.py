@@ -108,7 +108,7 @@ def render_panel(banner: str, hi=YELLOW) -> Image.Image:
 
 def render_card(text: str, style: str = "burst", idx: int = 0) -> Image.Image:
     """흰 카드 + 큰 글씨(**강조**는 빨강). 그림자 포함 RGBA. 다른 스타일은 styles.card."""
-    lines = _lines(text)
+    lines = _lines(text, 3)  # 비교 카드(신용 1·2등 + 체크 1등)는 3줄
     size = _fit(lines, 150, 760, 60)
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     tw = max(probe.textlength(_plain(l), font=_font(size)) for l in lines)
