@@ -597,6 +597,8 @@ def render_thumbnail(script: dict, dest: Path) -> Path:
         said = " ".join(c["narration"] for c in script["clips"])
         rest = "받는 법" if re.search(r"공제|환급|돌려받|지원금|장려금|혜택|답례품", said) else "꼭 확인"
     ser = re.search(r"돈꿀팁 \d+편", script.get("title", ""))
+    ov = script.get("thumb") or {}  # 대본이 썸네일 문구를 직접 정할 때(예: 광고 '최대' 금액 대신 실제 금액을 크게)
+    top, big, rest = ov.get("top", top), ov.get("big", big), ov.get("rest", rest)
 
     styles.configure(script)
     g, ink, acc = styles.field(0)
@@ -624,6 +626,7 @@ def render_thumbnail(script: dict, dest: Path) -> Path:
     else:  # 시청자 다수 45~64세: '직장인' 대신 출생연도·5060 호명
         yr = re.search(r"\d{2,4}(?:~\d{2,4})?년대?생", script.get("title", ""))
         tag = yr.group(0) + " 필수" if yr else (ser.group(0).replace("직장인 ", "") if ser else "5060 필수")
+    tag = ov.get("tag", tag)
     f = _font(64)
     tw = d.textlength(tag, font=f)
     d.rounded_rectangle([(W - tw) / 2 - 40, y - 46, (W + tw) / 2 + 40, y + 46], 46, fill=RED)
