@@ -36,8 +36,8 @@ CLIP_PAD = 0.06  # 클립 사이 추가 쉼(초). 각 클립 앞에 TTS 무음 ~
 
 # ---- 대본 ----
 # 공백 포함 전체 나레이션 글자 수. 남성 InJoon +25% 실측: 숫자가 많으면 20초 ≈ 140~160자
-NARRATION_MIN = int(env("NARRATION_MIN", "200"))
-NARRATION_MAX = int(env("NARRATION_MAX", "235"))
+NARRATION_MIN = int(env("NARRATION_MIN", "160"))
+NARRATION_MAX = int(env("NARRATION_MAX", "190"))
 # 심사관: 이 점수 미만이면 재작성(API) 또는 자동 보정(오프라인). STRICT면 미달 시 중단
 JUDGE_MIN_SCORE = int(env("JUDGE_MIN_SCORE", "85"))
 JUDGE_STRICT = env("JUDGE_STRICT", "false").lower() == "true"
@@ -46,7 +46,7 @@ JUDGE_STRICT = env("JUDGE_STRICT", "false").lower() == "true"
 ANTHROPIC_MODEL = env("ANTHROPIC_MODEL", "claude-opus-5-5")
 TTS_ENGINE = env("TTS_ENGINE", "edge")  # edge | elevenlabs
 TTS_VOICE = env("TTS_VOICE", "ko-KR-InJoonNeural")  # 남성. 여성은 ko-KR-SunHiNeural
-TTS_RATE = env("TTS_RATE", "+85%")  # 빠른 한국식 말투 (약 12자/초 → 20초 ≈ 200~235자)
+TTS_RATE = env("TTS_RATE", "+60%")  # 5060 시청자용 (약 10.5자/초 → 20초 ≈ 160~190자, 실측 186자=20.75초, 2026-12-10)
 TTS_PITCH = env("TTS_PITCH", "+0Hz")  # 예: -5Hz 낮고 묵직하게, +5Hz 밝게
 # 대본 말투: hyung = 친한 형이 알려주는 반말, polite = 해요체
 SCRIPT_TONE = env("SCRIPT_TONE", "senior")  # 시청자 다수가 45~64세 (Studio, 2026-12-09)
