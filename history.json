@@ -205,10 +205,12 @@
     "date": "2026-12-10",
     "dir": "output6-12-10_12월_카드_캐시백_최대_105만원_실제는_20만원대",
     "url": "https://youtube.com/shorts/DKjnufkGJNM",
-    "status": "public",
+    "status": "deleted",
     "published_at": "2026-12-10",
     "style": "chat",
     "tone": "senior",
-    "series": "카테크"
+    "series": "카테크",
+    "deleted_at": "2026-12-10",
+    "note": "사용자 요청으로 공개 직후 삭제(조회 1)"
   }
 ]
